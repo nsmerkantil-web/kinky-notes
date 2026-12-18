@@ -30,7 +30,7 @@ enum SetupCommand {
     static func runIfRequested() -> Bool {
         let args = ProcessInfo.processInfo.arguments
         guard let command = args.dropFirst().first,
-              ["--configure-local-model", "--check-local-model", "--check-bundled-asr", "--transcribe-check", "--audit-processing", "--audit-reopen"].contains(command) else { return false }
+              ["--configure-local-model", "--check-local-model", "--check-bundled-asr", "--check-asr", "--transcribe-check", "--audit-processing", "--audit-reopen"].contains(command) else { return false }
         Task { @MainActor in
             do {
                 switch command {
@@ -69,16 +69,19 @@ enum SetupCommand {
                     try await checkModel(LocalModelSettings.load().connection)
                 case "--audit-processing", "--audit-reopen":
                     try await PackagingAudit.run(args)
-                case "--check-bundled-asr", "--transcribe-check":
-                    guard let root = BundledASR.root, FileManager.default.fileExists(atPath: root.path) else { throw LocalModelError.message("В app нет встроенных ASR assets") }
+                case "--check-bundled-asr", "--check-asr", "--transcribe-check":
+                    let hasBundledASR = BundledASR.root.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+                    if command == "--check-bundled-asr", !hasBundledASR {
+                        throw LocalModelError.message("В app нет встроенных ASR assets")
+                    }
                     let engine = try await BundledASR.engine(model: BundledASR.model)
                     if command == "--transcribe-check" {
                         guard args.count == 3 else { throw LocalModelError.message("Укажите путь к синтетическому аудиофайлу") }
                         let results = try await engine.transcribe(audioPath: args[2], decodeOptions: DecodingOptions(language: "en", skipSpecialTokens: true))
                         let text = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !text.isEmpty else { throw LocalModelError.message("ASR не вернул текст") }
-                        print("PASS: bundled ASR transcription · \(text.count) characters")
-                    } else { print("PASS: bundled ASR weights + tokenizer loaded") }
+                        print("PASS: ASR transcription · \(text.count) characters")
+                    } else { print("PASS: ASR weights + tokenizer loaded") }
                 default: break
                 }
                 exit(0)

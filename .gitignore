@@ -1,3 +1,19 @@
 .build/
 dist/
 .DS_Store
+
+# Downloaded dependencies, models and private runtime data
+.swiftpm/
+*.app/
+*.dmg
+*.dmg.sha256
+*.mlmodelc/
+*.mlpackage/
+*.gguf
+*.safetensors
+OfflineASR/
+Model/
+whisper-large-v3/
+*.private.json
+.env
+.env.*

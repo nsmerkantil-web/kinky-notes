@@ -21,15 +21,17 @@ enum NotePalette {
 struct NoteButtonStyle: ButtonStyle {
     var selected = false
     var capsule = false
+    var drawsSelection = true
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
-        NoteButtonBody(configuration: configuration, selected: selected, capsule: capsule, enabled: enabled, reduceMotion: reduceMotion)
+        NoteButtonBody(configuration: configuration, selected: selected, capsule: capsule, drawsSelection: drawsSelection, enabled: enabled, reduceMotion: reduceMotion)
     }
     private struct NoteButtonBody: View {
         let configuration: ButtonStyle.Configuration
         let selected: Bool
         let capsule: Bool
+        let drawsSelection: Bool
         let enabled: Bool
         let reduceMotion: Bool
         @State private var hovering = false
@@ -41,7 +43,8 @@ struct NoteButtonStyle: ButtonStyle {
                 .opacity(enabled ? 1 : 0.45)
                 .padding(.horizontal, capsule ? 14 : 10).frame(minHeight: capsule ? 28 : 30)
                 .background(configuration.isPressed && enabled ? NotePalette.selection :
-                            selected ? NotePalette.selection : hovering && enabled ? NotePalette.surface : .clear,
+                            selected ? (drawsSelection ? NotePalette.selection : .clear) :
+                            hovering && enabled && drawsSelection ? NotePalette.surface : .clear,
                             in: shape)
                 .contentShape(shape)
                 .onHover { hovering = $0 }

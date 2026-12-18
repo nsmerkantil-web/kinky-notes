@@ -719,6 +719,8 @@ final class AudioSink: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
 
 struct ContentView: View {
     @EnvironmentObject var store: Store
+    @StateObject private var recapWindow = RecapWindow()
+    @AppStorage(ProcessInfo.processInfo.arguments.contains("--design-preview") ? "previewRecapDismissedYear" : "recapDismissedYear") private var recapDismissedYear = 0
     @State private var query = ""
     @State private var folder: String? = nil
     @State private var detail = false
@@ -1145,7 +1147,18 @@ struct ContentView: View {
                         if searchVisible {
                             HStack { Image(systemName:"magnifyingglass"); TextField(l("Поиск заметок"),text:$query).accessibilityLabel(l("Поиск заметок")).textFieldStyle(.plain).focused($searchFocused).onExitCommand { query = ""; searchVisible = false }; Button { query = ""; searchVisible = false } label: { Image(systemName:"xmark") }.buttonStyle(NoteButtonStyle()).accessibilityLabel(l("Закрыть поиск")) }.padding(12).background(NotePalette.surface,in:RoundedRectangle(cornerRadius:10))
                         }
-                        Text(folder.map(language.folder) ?? l("Все заметки")).font(.system(size:28,weight:.semibold))
+                        HStack {
+                            Text(folder.map(language.folder) ?? l("Все заметки")).font(.system(size:28,weight:.semibold))
+                            Spacer()
+                            if folder == nil && !searchVisible {
+                                Button(language == .english ? "Year in notes" : "Итоги года", systemImage: "sparkles") { openRecap() }
+                                    .buttonStyle(NoteButtonStyle())
+                            }
+                        }
+                        if folder == nil && !searchVisible && recapDismissedYear != Calendar.current.component(.year, from: Date()) {
+                            RecapBanner(year: Calendar.current.component(.year, from: Date()), english: language == .english,
+                                open: { openRecap() }, hide: { recapDismissedYear = Calendar.current.component(.year, from: Date()) })
+                        }
                         if filtered.isEmpty { Text(query.isEmpty ? l("Здесь появятся ваши заметки") : l("Ничего не найдено")).font(.system(size:16)).foregroundStyle(.secondary).padding(.top,24) }
                         ForEach(days,id: \.self) { day in
                             VStack(alignment:.leading,spacing:8) {
@@ -1180,6 +1193,9 @@ struct ContentView: View {
                 }.scrollIndicators(.hidden)
             }
         }
+    }
+    private func openRecap() {
+        recapWindow.open(YearRecap(meetings: store.meetings), language: language, dark: darkAppearance)
     }
     private func saveFolder(_ name: String, replacing old: String?) -> String? {
         let ok = store.changeLibrary { library in
@@ -1241,13 +1257,7 @@ struct ContentView: View {
                 }.fixedSize().accessibilityLabel(language.message("Папка встречи: \(language.folder(meeting.folder))"))
             }.font(.system(size: 12))
             if showRecordingInDocument { recordingStrip }
-            HStack(spacing: 4) {
-                ForEach(["Итог", "Транскрипт", "Заметки"], id: \.self) { name in
-                    Button(l(name)) { tab = name }
-                        .buttonStyle(NoteButtonStyle(selected: tab == name, capsule: true))
-                        .accessibilityAddTraits(tab == name ? .isSelected : [])
-                }
-            }.padding(3).background(NotePalette.surface, in: Capsule())
+            MeetingTabs(selection: $tab, title: l)
             if canRetryRecording {
                 HStack(spacing: 16) {
                     Text(needsTranscription

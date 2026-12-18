@@ -47,6 +47,12 @@ for key in remote_host remote_model; do
     exit 1
   fi
 done
-"$BIN" --check-bundled-asr
-"$BIN" --configure-local-model --provider ollama --server "$SERVER" --model "$MODEL" --verify --use-bundled-asr
+ASR_OPTIONS=()
+if [[ -d "$APP/Contents/Resources/OfflineASR" ]]; then
+  "$BIN" --check-bundled-asr
+  ASR_OPTIONS+=(--use-bundled-asr)
+else
+  "$BIN" --check-asr
+fi
+"$BIN" --configure-local-model --provider ollama --server "$SERVER" --model "$MODEL" --verify "${ASR_OPTIONS[@]}"
 "$BIN" --check-local-model

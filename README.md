@@ -48,3 +48,7 @@ Setup checks that bundled Whisper loads and that the local Llama model responds 
 ## Signing
 
 macOS Gatekeeper may block the locally signed beta. For external distribution, set `DEVELOPER_ID_APPLICATION` and `NOTARY_KEYCHAIN_PROFILE` when packaging. See `SIGNING_STATUS.txt` inside the local beta DMG for its signing status.
+
+## Передача проекта
+
+Актуальная используемая сборка и контекст для следующей модели: [PROJECT_HANDOFF.md](docs/PROJECT_HANDOFF.md). Репозиторий хранит исходники; модели и зависимости скачиваются отдельно.

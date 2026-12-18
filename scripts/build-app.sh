@@ -1,7 +1,10 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h:h}"
-"$PWD/scripts/build-icon.sh"
+if [[ -z ${APP_ICON_SOURCE:-} ]]; then
+  "$PWD/scripts/build-icon.sh"
+  APP_ICON_SOURCE="$PWD/assets/branding/AppIcon.icns"
+fi
 BUILD_CONFIGURATION=${BUILD_CONFIGURATION:-debug}
 APP_BUILD_VERSION=${APP_BUILD_VERSION:-20261105.1}
 APP_OUTPUT_DIR=${APP_OUTPUT_DIR:-$PWD/dist}
@@ -12,7 +15,7 @@ STAGING=$(mktemp -d "$APP_OUTPUT_DIR/.build-XXXXXX")
 trap 'rm -rf "$STAGING"' EXIT
 APP="$STAGING/A-notes.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$PWD/assets/branding/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "$APP_ICON_SOURCE" "$APP/Contents/Resources/AppIcon.icns"
 cp "$BIN_DIR/AntonNotes" "$APP/Contents/MacOS/A-notes"
 cp "$PWD/docs/CODEX_SETUP.md" "$PWD/docs/GETTING_STARTED.md" "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/Licenses"
@@ -59,6 +62,12 @@ if [[ -n ${DEVELOPER_ID_APPLICATION:-} ]]; then
     codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp "$resource"
   done
   codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp "$APP"
+  codesign --verify --deep --strict "$APP"
+elif [[ ${APP_ADHOC_SIGN:-0} == 1 ]]; then
+  for resource in "$APP/Contents/"*.bundle(N); do
+    codesign --force --sign - "$resource"
+  done
+  codesign --force --sign - "$APP"
   codesign --verify --deep --strict "$APP"
 else
   "$PWD/scripts/sign-local.sh" "$APP"

@@ -35,7 +35,12 @@ if spctl --assess --type execute --verbose=2 "$APP"; then
 else
   print 'Gatekeeper rejected this app on the test Mac.'
 fi
-CFFIXED_USER_HOME="$WORK/home" /usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network*)' "$BIN" --check-bundled-asr
+if [[ "${IMAGE:t}" == *-lite.dmg ]]; then
+  [[ ! -e "$APP/Contents/Resources/OfflineASR" ]]
+  "$BIN" --check-asr
+else
+  CFFIXED_USER_HOME="$WORK/home" /usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network*)' "$BIN" --check-bundled-asr
+fi
 FIXTURES="$MOUNT/Project/assets/audit"
 "$BIN" --audit-processing "$WORK/library" "$MODEL" "$FIXTURES/library-en.caf" "$FIXTURES/library-ru.caf"
 "$BIN" --audit-reopen "$WORK/library"

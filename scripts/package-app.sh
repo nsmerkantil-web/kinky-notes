@@ -2,6 +2,13 @@
 # Apple Silicon distribution. Uses a separate output directory.
 set -eu
 cd "${0:A:h:h}"
+if [[ ${PACKAGE_LITE:-0} == 1 ]]; then
+  export APP_OUTPUT_DIR="${APP_OUTPUT_DIR:-$PWD/dist/lite}"
+  export APP_BUILD_VERSION="${APP_BUILD_VERSION:-20261120.2}"
+  export INCLUDE_OFFLINE_ASR=0
+else
+  export INCLUDE_OFFLINE_ASR=1
+fi
 if [[ ${PACKAGE_HANDOFF:-0} == 1 ]]; then
   export APP_OUTPUT_DIR="${APP_OUTPUT_DIR:-$PWD/dist/handoff}"
   export APP_BUILD_VERSION="${APP_BUILD_VERSION:-20261112.1}"
@@ -11,7 +18,6 @@ fi
 mkdir -p "$APP_OUTPUT_DIR"
 export APP_OUTPUT_DIR="$(cd "$APP_OUTPUT_DIR" && pwd)"
 export BUILD_CONFIGURATION=release
-export INCLUDE_OFFLINE_ASR=1
 "$PWD/scripts/build-app.sh"
 PAYLOAD=$(mktemp -d "$APP_OUTPUT_DIR/.dmg-XXXXXX")
 IMAGE="$APP_OUTPUT_DIR/.${PAYLOAD:t}.dmg"
@@ -39,7 +45,19 @@ fi
 if [[ ${PACKAGE_HANDOFF:-0} == 1 ]]; then
   NAME="${NAME}-handoff"
 fi
-hdiutil create -volname A-notes -srcfolder "$PAYLOAD" -format UDZO "$IMAGE"
+VOLUME=A-notes
+if [[ ${PACKAGE_LITE:-0} == 1 ]]; then
+  NAME="${NAME}-lite"
+  VOLUME="A-notes Lite"
+fi
+if [[ ${PACKAGE_ZIP:-0} == 1 ]]; then
+  [[ -z ${DEVELOPER_ID_APPLICATION:-} ]] || { print -u2 'Use DMG for Developer ID distribution.'; exit 1; }
+  /usr/bin/ditto -c -k "$PAYLOAD" "$APP_OUTPUT_DIR/$NAME.zip"
+  (cd "$APP_OUTPUT_DIR" && shasum -a 256 "$NAME.zip" > "$NAME.zip.sha256")
+  print "$APP_OUTPUT_DIR/$NAME.zip"
+  exit 0
+fi
+hdiutil create -volname "$VOLUME" -srcfolder "$PAYLOAD" -format UDZO "$IMAGE"
 if [[ -n ${DEVELOPER_ID_APPLICATION:-} ]]; then
   codesign --force --sign "$DEVELOPER_ID_APPLICATION" --timestamp "$IMAGE"
   if [[ -n ${NOTARY_KEYCHAIN_PROFILE:-} ]]; then
